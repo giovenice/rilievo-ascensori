@@ -42,13 +42,6 @@ Per conservare il report scegli **DOCX**, **TXT** oppure **Esporta Report PDF** 
 | L’app non si apre in modalità aereo | Riconnettiti, riapri lo stesso link e attendi **✓ Pronta offline**. La cancellazione dei dati del sito o la liberazione di spazio può rimuovere la copia locale. |
 | Acquisizione interrotta | Ripeti la corsa lasciando la pagina visibile e lo schermo acceso. |
 
-## Pubblicazione su GitHub Pages
-
-1. Carica nella radice del repository i file `index.html`, `sw.js`, `manifest.webmanifest`, `icon-192.png`, `icon-512.png` e `README.md`.
-2. In **Settings → Pages**, scegli **Deploy from a branch**, il ramo `main` e la cartella `/ (root)`. Premi **Save**.
-3. Al termine della pubblicazione, apri **Visit site** e usa quell’indirizzo sul telefono.
-
-Per gli aggiornamenti, mantieni allineati `APP_VERSION` in `index.html` e `version` in `sw.js`. Aggiorna anche la data e il registro delle modifiche. Dopo la pubblicazione, apri il sito online, chiudi tutte le schede dell’app e riaprilo. Controlla la versione e ripeti la prova offline.
 
 ## Limiti delle misure
 
