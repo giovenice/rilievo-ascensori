@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<!-- REGOLA DI VERSIONAMENTO: Ogni volta che questo codice viene modificato, aggiornato o corretto da un'AI o da uno sviluppatore, è OBBLIGATORIO incrementare il numero di versione in APP_VERSION (es. v1.0.1, v1.1.0), aggiornare APP_BUILD_DATE e aggiungere una riga sintetica al CHANGELOG interno.
+x.x.+1 testi e correzioni minori; x.+1.0 nuove funzioni; +1.0.0 cambi strutturali. -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#1C1E21">
+<link rel="icon" href="./icon-192.png">
+<title>Rilievo cinematico ascensori</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#1C1E21;color:#F5F7FA;font:16px/1.45 Inter,system-ui,sans-serif;padding:env(safe-area-inset-top) 10px env(safe-area-inset-bottom)}
+main,header,nav,footer{max-width:820px;margin:auto}
+h1{font-size:1.3rem;margin:10px 0 0}h2{font-size:1.05rem;color:#FF5722}
+small,.m{color:#A0A8B0}
+.b{border:1px solid #FF5722;color:#FF5722;border-radius:4px;padding:1px 8px;font-size:.8rem}
+nav{display:flex;gap:4px;margin-block:10px}
+nav a{flex:1;text-align:center;padding:10px 2px;border:1px solid #3E434A;color:#F5F7FA;text-decoration:none;border-radius:6px}
+nav a.on{background:#FF5722;color:#111}
+.p{background:#272A2E;border:1px solid #3E434A;border-radius:8px;padding:12px;margin-bottom:10px}
+.big{text-align:center}.big b{font-size:5rem;color:#FF5722;font-variant-numeric:tabular-nums}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+.g .p{margin:0}.g b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}
+button{min-height:56px;border:0;border-radius:8px;font:700 1rem system-ui;background:#3E434A;color:#F5F7FA;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.35}
+.go{background:#FF5722;color:#111}.stop{background:#E53935}
+.c{display:grid;grid-template-columns:2fr 2fr 1fr;gap:8px;margin-block:10px}
+.e{display:flex;flex-wrap:wrap;gap:8px}
+input,select,textarea{width:100%;background:#1C1E21;color:#F5F7FA;border:1px solid #3E434A;border-radius:6px;padding:10px;font:inherit;margin:2px 0 8px}
+input[type=checkbox]{width:auto}
+canvas{width:100%;height:280px;touch-action:pan-y;display:block}
+#st{font-weight:700;color:#FF5722}
+.t{overflow-x:auto}td,th{border:1px solid #3E434A;padding:5px 8px;text-align:left;vertical-align:top}table{border-collapse:collapse;width:100%}
+section{display:none}section.on{display:block}
+#rep{display:none}
+@page{size:A4;margin:15mm}
+@media print{
+body{background:#fff;color:#000;padding:0;font-size:10.5pt}
+body>:not(#rep){display:none!important}
+#rep{display:block}#rep h1,#rep h2{color:#000}
+#rep td,#rep th{border-color:#777}#rep img{width:100%;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header><h1>Rilievo cinematico ascensori <span class="b" data-v></span></h1><small>Accelerometro interno · asse verticale · elaborazione locale</small><div id="offline" role="status" style="font-size:.9rem;color:#ffd48b;margin-top:5px">Verifica disponibilità offline…</div></header>
+<nav><a href="#rilievo">Rilievo</a><a href="#manuale">Manuale</a><a href="#riferimenti">Riferimenti</a><a href="#versione">Versione</a></nav>
+<main>
+<section id="rilievo">
+<div class="p"><button id="bTest">Abilita e prova sensori</button><div class="m" role="status" id="sensorInfo"></div></div>
+<div class="p big"><div id="st">Pronto. Appoggiare il telefono in piano.</div><b id="v">0,00</b> m/s<div class="m"><span id="kmh">0,00</span> km/h · <span id="dir">fermo</span></div></div>
+<div class="g">
+<div class="p">Media (m/s)<b id="vm">0,00</b></div>
+<div class="p">Media tratto in moto (m/s)<b id="vc">0,00</b><small id="vcs"></small></div>
+<div class="p">Velocità di regime (m/s)<b id="vr">0,00</b><small id="vrs"></small></div>
+<div class="p" style="border-color:#E53935">Picco (m/s)<b id="vp" style="color:#E53935">0,00</b></div>
+<div class="p">Accelerazione (m/s²)<b id="a">0,00</b></div>
+<div class="p">Tempo<b id="tm">00:00.0</b></div>
+<div class="p">Spazio percorso (m)<b id="ds">0,00</b></div>
+</div>
+<div class="c"><button class="go" id="bGo">START</button><button class="stop" id="bStop" disabled>STOP</button><button id="bRes">RESET</button></div>
+<div class="p"><canvas id="cv"></canvas><div id="tip" class="m">Toccare il grafico per leggere i valori.</div><label><input type="checkbox" id="sa" checked> Mostra accelerazione (tratteggio grigio)</label></div>
+<details class="p"><summary>Impostazioni avanzate</summary>
+<label>Modalità<select id="mode"><option value="z">Telefono in piano su pavimento (Asse Z)</option><option value="3d">Vettore 3D (proiezione sulla gravità)</option></select></label>
+<label>Soglia di rumore (m/s²)<input id="dz" type="number" step="0.01" min="0" max="0.2" value="0.04"></label>
+<label>Velocità massima per attivare lo ZUPT (m/s)<input id="vz" type="number" step="0.01" min="0.03" max="0.5" value="0.15"></label>
+<label><input type="checkbox" id="inv"> Inverti il verso salita/discesa</label>
+</details>
+<div class="p"><h2>Dati rilievo</h2>
+<label>Impianto / Matricola<input id="f1"></label>
+<label>Corsa (es. Piano 0 → Piano 5)<input id="f2"></label>
+<label>Note tecniche<textarea id="f3" rows="3"></textarea></label></div>
+<div class="p"><h2>Esportazione</h2><div class="e"><button class="go" id="xPdf">Esporta Report PDF</button><button id="xDocx">DOCX</button><button id="xTxt">TXT</button><button id="xCsv">Dati CSV</button><button id="xPng">Grafico PNG</button></div></div>
+</section>
+
+<section id="manuale" class="p">
+<h2>Manuale operativo <span data-v></span></h2>
+<div class="t"><table>
+<tr><th>Errore tipico</th><th>Procedura corretta</th></tr>
+<tr><td>Telefono in mano o in tasca</td><td>Appoggiarlo sul pavimento, schermo in alto, senza custodia a libro, lontano da soglie e zone vibranti</td></tr>
+<tr><td>START a cabina in movimento</td><td>Porte chiuse, cabina ferma: START, attendere la fine della taratura, poi comandare la corsa</td></tr>
+<tr><td>STOP durante la frenata</td><td>Attendere almeno 2 s a cabina ferma prima di STOP</td></tr>
+<tr><td>Camminare in cabina</td><td>Restare immobili: passi e urti entrano nell’integrazione</td></tr>
+<tr><td>Una sola misura</td><td>Eseguire almeno 3 corse per verso e confrontare i risultati</td></tr>
+</table></div>
+<h2>Elaborazione</h2>
+<p><b>Taratura (1,5 s):</b> media del vettore a riposo, sottratta a tutte le letture. Se manca il dato depurato dalla gravità, la media di <i>accelerationIncludingGravity</i> resta congelata come gravità: un passa-basso attivo durante la corsa assorbirebbe l’accelerazione dell’ascensore.</p>
+<p><b>Integrazione:</b> v(i) = v(i−1) + (a(i)+a(i−1))/2 · Δt. Filtro passa-basso τ = 0,10 s; valori sotto soglia posti a zero.</p>
+<p><b>ZUPT:</b> quiete per oltre 0,4 s <b>e</b> |v| sotto il limite impostato → v = 0. Il residuo è ridistribuito linearmente dall’ultimo azzeramento. Il solo criterio sull’accelerazione azzererebbe la velocità anche durante la marcia a regime (a ≈ 0).</p>
+<p><b>STOP:</b> la velocità residua è considerata deriva e ridistribuita allo stesso modo. Picco, media e spazio finali derivano dai dati corretti.</p>
+<p><b>Media totale:</b> spazio percorso / durata START–STOP, soste comprese (esclusa la taratura).</p>
+<p><b>Media tratto in moto:</b> spazio / tempo tra il primo e l’ultimo istante con |v| &gt; 0,05 m/s: avviamento, regime e arresto, senza le soste iniziale e finale. Con più fermate intermedie le soste intermedie restano incluse.</p>
+<p><b>Velocità di regime:</b> media sugli istanti con |v| ≥ 90% del picco, cioè sul tratto a velocità circa costante. Con corse brevi, senza vero regime, coincide quasi con il picco.</p>
+<h2>Limiti</h2>
+<p>Un errore residuo di 0,02 m/s² produce 0,2 m/s dopo 10 s. Su corse lunghe a regime l’errore non è correggibile fino alla fermata. Le velocità di manovra inferiori al limite ZUPT possono essere azzerate. Lo smartphone non è uno strumento tarato: verificare l’ordine di grandezza con un riferimento (dislivello noto, tachimetro).</p>
+<h2>Uso offline</h2><p>Apri il link HTTPS in Chrome con la rete attiva. Attendi «Pronta offline» e salva la pagina nei preferiti. Prova i sensori e riapri il preferito in modalità aereo prima di partire. Se cancelli i dati del sito o il browser libera spazio, riapri il link con la rete attiva. Esporta i rilievi prima di chiudere o aggiornare la pagina.</p>
+<h2>Manutenzione</h2>
+<p>Dopo aggiornamenti del sistema o del browser ripetere una corsa di confronto. Esportare i dati prima di chiudere: non vengono salvati. Ogni modifica al codice richiede nuova versione e changelog.</p>
+</section>
+
+<section id="riferimenti" class="p"><h2>Riferimenti</h2><ul id="refs"></ul><p class="m">Verifica del 13/12/2026: controllati in rete gli estremi della ISO 8100-34; le altre voci non sono state ricontrollate.</p></section>
+<section id="versione" class="p"><h2>Versione <span data-v></span> · <span id="bd"></span></h2><ul id="log"></ul></section>
+</main>
+<footer class="m"><small>Studio tecnico ing. Pasquale Arcucci · Valori indicativi: non sostituiscono misure strumentali né verifiche di legge. La valutazione resta al professionista.</small></footer>
+<div id="rep"></div>
+
+<script>
+"use strict";
+/* REGOLA VINCOLANTE: a ogni modifica incrementare APP_VERSION, aggiornare APP_BUILD_DATE e CHANGELOG. */
+const APP_VERSION="v1.5.0", APP_BUILD_DATE="2026-12-30";
+const CHANGELOG=[["v1.5.0","30/12/2026","Uso offline da GitHub Pages con verifica della copia locale."],["v1.4.0","30/12/2026","HTML offline con diagnosi locale e seconda modalità di accesso tramite Accelerometer."],["v1.2.0","30/12/2026","Prova sensori e diagnosi dei permessi prima della taratura."],["v1.1.0","16/12/2026","Aggiunto: velocità media del tratto in moto (dall'uscita dalla fermata all'arresto, escluse le soste) e velocità di regime (media dove |v| ≥ 90% del picco), con durata e spazio, a video e in tutti i report."],["v1.0.0","13/12/2026","Aggiunto: prima emissione (taratura, integrazione, ZUPT condizionato, grafico, esportazioni PDF/DOCX/TXT/CSV/PNG)."]];
+const REFS=[
+"ISO 8100-34:2021, Measurement of lift ride quality: riferimento per la misura strumentale. L’app NON è conforme ai requisiti di strumentazione (§4).",
+"D.P.R. 30/04/1999 n. 162, art. 13: verifiche periodiche degli impianti, che l’app non sostituisce.",
+"W3C, Device Orientation and Motion: interfaccia DeviceMotionEvent usata per l’acquisizione."];
+const $=id=>document.getElementById(id);
+const f=(x,d=2)=>x.toFixed(d).replace(".",",");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const clock=t=>String(Math.floor(t/60)).padStart(2,"0")+":"+(t%60).toFixed(1).padStart(4,"0");
+let pending=null,activeSensor=null;
+function detach(){
+ removeEventListener("devicemotion",onMotion);
+ if(activeSensor){activeSensor.onreading=activeSensor.onerror=null;activeSensor.stop();activeSensor=null}
+}
+
+let state="idle",D=[],cal=[],bias,up,src,t0,last,filt,prevA,v,quiet,zi,dist,peak,gaps,when,lock,timer,cfg;
+
+function reset(){
+ if(pending)pending.cancel();
+ clearTimeout(timer);detach();if(lock){lock.release().catch(()=>{});lock=null}
+ state="idle";D=[];cal=[];src=null;t0=last=null;filt=prevA=v=quiet=zi=dist=peak=gaps=0;when=null;
+ $("st").textContent="Pronto. Appoggiare il telefono in piano.";buttons();show();draw();
+}
+function buttons(){const busy=state=="cal"||state=="run";$("bGo").disabled=$("bTest").disabled=busy||!!pending;$("bStop").disabled=!busy;
+ ["xPdf","xDocx","xTxt","xCsv","xPng"].forEach(i=>$(i).disabled=state!="done");$("mode").disabled=busy}
+
+const localPage=["file:","content:","blob:","data:"].includes(location.protocol);
+const openHelp="Apri il link HTTPS di GitHub Pages direttamente in Chrome.";
+const accessHelp="Controlla i permessi di movimento del browser e riapri la pagina. "+(localPage?openHelp:"");
+const info=t=>$("sensorInfo").textContent=location.protocol+" · "+(isSecureContext?"Contesto sicuro":"Contesto non sicuro")+" · "+t;
+function checkContext(){
+ if(!window.isSecureContext)return "Pagina in contesto non sicuro. "+openHelp;
+ if(!window.DeviceMotionEvent&&!window.Accelerometer)return "Questo browser non espone i sensori di movimento. "+openHelp;
+ const policy=document.permissionsPolicy||document.featurePolicy;
+ if(policy?.allowsFeature&&["accelerometer"].some(k=>policy.features?.().includes(k)&&!policy.allowsFeature(k)))
+  return "Accesso ai sensori bloccato dalla pagina. "+(window.top!==window?openHelp:"Verificare la configurazione Permissions-Policy del sito.");
+ return "";
+}
+async function start(test=false){
+ if(pending||state=="cal"||state=="run")return;
+ const issue=checkContext();
+ if(issue)return info(issue);
+ let timeout,probe;
+ function finish(message,keep=false){
+  if(pending!==attempt)return;
+  clearTimeout(timeout);if(probe&&!keep){probe.onreading=probe.onerror=null;probe.stop()}
+  removeEventListener("devicemotion",sample);
+  pending=null;buttons();info(message);
+ }
+ const attempt=pending={cancel:()=>finish("Prova interrotta.")};
+ buttons();
+ try{
+  if(typeof window.DeviceMotionEvent?.requestPermission=="function"){
+   info("Consenti l’accesso al movimento se il browser lo chiede.");
+   const result=await DeviceMotionEvent.requestPermission();
+   if(pending!==attempt)return;
+   if(result!=="granted")return finish("Il browser ha negato l’accesso, anche se non è comparsa una richiesta. "+accessHelp);
+  }
+ }catch(e){return finish("Richiesta non riuscita ("+e.name+"). "+accessHelp)}
+ if(document.hidden)return attempt.cancel();
+ info("Attendo i dati dei sensori… Tieni il telefono fermo.");
+ let received=false;
+ function sample(e){
+  received=true;
+  if(!vec(e.acceleration)&&!vec(e.accelerationIncludingGravity))return;
+  const r=e.rotationRate;
+  finish("Accelerometro attivo. "+(r&&[r.alpha,r.beta,r.gamma].some(Number.isFinite)?"Dati di rotazione disponibili.":"Rotazione non rilevata, facoltativa.")+(test?" Premi START per il rilievo.":""));
+  if(!test)beginCalibration();
+ }
+ function alternative(){
+  if(pending!==attempt)return;
+  removeEventListener("devicemotion",sample);
+  if(!window.Accelerometer)return finish((received?"Accelerazione non valida. ":"Nessun dato. ")+accessHelp);
+  info("Provo la lettura diretta dell’accelerometro…");
+  try{
+   probe=new Accelerometer({frequency:50});
+   probe.onerror=e=>finish("Lettura non disponibile ("+e.error.name+"). "+accessHelp);
+   probe.onreading=()=>{
+    if(!vec(probe)||pending!==attempt)return;
+    finish("Accelerometro attivo (lettura diretta). "+(test?"Premi START per il rilievo.":""),!test);
+    if(!test)beginCalibration(probe);
+   };
+   timeout=setTimeout(()=>finish("Nessun dato dall’accelerometro. "+accessHelp),4000);
+   probe.start();
+  }catch(e){finish("Lettura non disponibile ("+e.name+"). "+accessHelp)}
+ }
+ if(!window.DeviceMotionEvent)return alternative();
+ addEventListener("devicemotion",sample);
+ timeout=setTimeout(alternative,3000);
+}
+function beginCalibration(sensor=null){
+ reset();state="cal";buttons();msg("Calibrazione a cabina ferma...");
+ cfg={mode:$("mode").value,dz:Math.max(0,+$("dz").value||0),vz:+$("vz").value||.15};
+ if(sensor){
+  activeSensor=sensor;
+  sensor.onreading=()=>onMotion({timeStamp:sensor.timestamp,accelerationIncludingGravity:sensor});
+  sensor.onerror=()=>{
+   if(sensor!==activeSensor)return;
+   stop();msg("Lettura interrotta. Rilievo incompleto.");
+   if(state=="done")$("st").dataset.esito=$("st").textContent;
+  };
+ }else addEventListener("devicemotion",onMotion);
+ timer=setTimeout(endCal,1500);
+ const session=cal;
+ navigator.wakeLock?.request("screen").then(handle=>{
+  if(session===cal&&(state=="cal"||state=="run"))lock=handle;
+  else return handle.release();
+ }).catch(()=>{});
+}
+const msg=t=>{$("st").textContent=t};
+const vec=o=>o&&[o.x,o.y,o.z].every(Number.isFinite)?[o.x,o.y,o.z]:null;
+
+function onMotion(e){
+ const pure=vec(e.acceleration),g=vec(e.accelerationIncludingGravity);
+ if(state=="cal"){cal.push({pure,g});return}
+ if(state!="run")return;
+ const raw=src=="pure"?pure:g;if(!raw)return;
+ const now=e.timeStamp/1000;
+ if(t0===null){t0=last=now;D.push({t:0,a:0,v:0});return}
+ const dt=now-last;if(dt<=0)return;last=now;if(dt>.25)gaps++;
+ const d=raw.map((x,i)=>x-bias[i]);
+ let z=cfg.mode=="z"?d[2]*(up[2]<0?-1:1):d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
+ if($("inv").checked)z=-z;
+ filt+=(1-Math.exp(-dt/.1))*(z-filt);
+ const a=Math.abs(filt)<cfg.dz?0:filt;
+ v+=(a+prevA)/2*Math.min(dt,.25);prevA=a;
+ const t=now-t0;D.push({t,a,v});
+ quiet=a===0?quiet+dt:0;
+ if(quiet>.4&&Math.abs(v)<cfg.vz){detrend(v);v=0;zi=D.length-1}
+ dist+=Math.abs(v)*dt;peak=Math.max(peak,Math.abs(v));
+}
+function endCal(){
+ const n=cal.filter(c=>c.pure).length,m=cal.filter(c=>c.g).length;
+ src=n>5?"pure":m>5?"g":null;
+ if(!src){reset();return msg("Campioni insufficienti per la taratura. Ripetere la prova sensori.")}
+ const mean=k=>{const l=cal.filter(c=>c[k]);return [0,1,2].map(i=>l.reduce((s,c)=>s+c[k][i],0)/l.length)};
+ bias=mean(src);
+ const gm=m?mean("g"):[0,0,9.81],mod=Math.hypot(...gm)||9.81;up=gm.map(x=>x/mod);
+ const l=cal.filter(c=>c[src]),sd=Math.sqrt(l.reduce((s,c)=>s+(c[src][2]-bias[2])**2,0)/l.length);
+ if(cfg.mode=="z"&&Math.abs(up[2])<.97){reset();return msg("Telefono non in piano: riposizionare e ripetere.")}
+ if(sd>.15){reset();return msg("Vibrazioni in taratura: ripetere a cabina ferma.")}
+ state="run";when=new Date();msg("Acquisizione in corso");tick();
+}
+/* Distribuisce linearmente il residuo di velocità dall'ultimo azzeramento */
+function detrend(res){const a=D[zi].t,T=D[D.length-1].t-a;if(T<=0)return;
+ for(let i=zi+1;i<D.length;i++)D[i].v-=res*(D[i].t-a)/T}
+function recompute(){dist=0;peak=0;for(let i=1;i<D.length;i++){dist+=Math.abs(D[i].v)*(D[i].t-D[i-1].t);peak=Math.max(peak,Math.abs(D[i].v))}}
+function stop(){
+ if(state=="cal"){reset();return}
+ detach();if(lock){lock.release().catch(()=>{});lock=null}
+ if(D.length<2){reset();return msg("Acquisizione troppo breve.")}
+ const res=v,moving=quiet<.4;detrend(res);v=0;recompute();state="done";
+ msg("Rilievo concluso. Residuo corretto: "+f(res,3)+" m/s"+(moving?" · ATTENZIONE: STOP senza quiete finale, dato non affidabile":"")+(gaps?" · interruzioni dati: "+gaps:""));
+ $("st").dataset.esito=$("st").textContent;buttons();show();draw();
+}
+const dur=()=>D.length?D[D.length-1].t:0;
+function metrics(){const th=.05;let a=-1,b=-1;for(let i=0;i<D.length;i++)if(Math.abs(D[i].v)>th){if(a<0)a=i;b=i}
+ if(a<0)return null;a=Math.max(0,a-1);let d=0,tr=0,dr=0;
+ for(let i=a+1;i<=b;i++){const dt=D[i].t-D[i-1].t,s=Math.abs(D[i].v);d+=s*dt;if(s>=.9*peak){tr+=dt;dr+=s*dt}}
+ const T=D[b].t-D[a].t;return {T,d,vm:T?d/T:0,tr,vr:tr?dr/tr:0}}
+function show(){const M=metrics();
+ $("vc").textContent=f(M?M.vm:0);$("vcs").textContent=M?f(M.T,1)+" s · "+f(M.d)+" m":"";
+ $("vr").textContent=f(M?M.vr:0);$("vrs").textContent=M?f(M.tr,1)+" s a regime":"";const p=D[D.length-1]||{a:0},T=dur(),s=state=="run"?v:0;
+ $("v").textContent=f(Math.abs(s));$("kmh").textContent=f(Math.abs(s)*3.6);
+ $("dir").textContent=Math.abs(s)<.03?"fermo":s>0?"salita":"discesa";
+ $("a").textContent=(p.a>0?"+":"")+f(state=="run"?p.a:0);
+ $("vp").textContent=f(peak);$("vm").textContent=f(T?dist/T:0);$("ds").textContent=f(dist);$("tm").textContent=clock(T)}
+let frame=0;
+function tick(){if(state!="run")return;show();if(!(frame++%6))draw();if(dur()>=180)return stop();requestAnimationFrame(tick)}
+
+/* Grafico: |v| (arancio) e accelerazione con segno (tratteggio) */
+function plot(c,w,h,light,cur){
+ const L=42,R=42,T=16,B=26,W=w-L-R,H=h-T-B,tx=Math.max(10,dur());
+ const vx=Math.max(.5,Math.ceil(peak*2.4)/2),ax=Math.max(.5,Math.ceil(D.reduce((m,p)=>Math.max(m,Math.abs(p.a)),0)*2)/2);
+ const X=t=>L+t/tx*W,Y=s=>T+H*(1-s/vx),Z=a=>T+H/2*(1-a/ax);
+ c.fillStyle=light?"#fff":"#272A2E";c.fillRect(0,0,w,h);c.font="11px system-ui";c.lineWidth=1;
+ c.strokeStyle=light?"#ccc":"#3E434A";const ink=light?"#222":"#A0A8B0",sa=$("sa").checked;
+ for(let i=0;i<=4;i++){const y=T+H*i/4,x=L+W*i/4;c.beginPath();c.moveTo(L,y);c.lineTo(L+W,y);c.moveTo(x,T);c.lineTo(x,T+H);c.stroke();
+  c.fillStyle=ink;c.textAlign="right";c.fillText(f(vx*(1-i/4)),L-4,y+4);c.textAlign="left";if(sa)c.fillText(f(ax*(1-i/2)),L+W+4,y+4);
+  c.textAlign="center";c.fillText(f(tx*i/4,0)+" s",x,h-8)}
+ c.textAlign="left";c.fillText("v (m/s)",4,11);if(sa){c.textAlign="right";c.fillText("a (m/s²)",w-4,11)}
+ const line=fn=>{c.beginPath();D.forEach((p,i)=>i?c.lineTo(X(p.t),fn(p)):c.moveTo(X(p.t),fn(p)))};
+ if(D.length>1){
+  line(p=>Y(Math.abs(p.v)));c.lineTo(X(dur()),T+H);c.lineTo(L,T+H);c.fillStyle="rgba(255,87,34,.2)";c.fill();
+  line(p=>Y(Math.abs(p.v)));c.strokeStyle="#FF5722";c.lineWidth=2;c.stroke();
+  if(sa){line(p=>Z(p.a));c.setLineDash([4,3]);c.lineWidth=1;c.strokeStyle=light?"#666":"#C5CCD3";c.stroke()}
+  c.setLineDash([6,4]);c.strokeStyle="#E53935";c.beginPath();c.moveTo(L,Y(peak));c.lineTo(L+W,Y(peak));c.stroke();c.setLineDash([]);
+  c.fillStyle="#E53935";c.textAlign="left";c.fillText("picco "+f(peak),L+4,Y(peak)-4)}
+ if(cur){c.strokeStyle=ink;c.beginPath();c.moveTo(X(cur.t),T);c.lineTo(X(cur.t),T+H);c.stroke()}
+}
+function draw(cur){const e=$("cv"),w=e.clientWidth,h=e.clientHeight,r=devicePixelRatio||1;if(!w)return;
+ e.width=w*r;e.height=h*r;const c=e.getContext("2d");c.scale(r,r);plot(c,w,h,false,cur)}
+function probe(ev){if(!D.length)return;const r=$("cv").getBoundingClientRect(),t=(ev.clientX-r.left-42)/(r.width-84)*Math.max(10,dur());
+ const p=D.reduce((b,q)=>Math.abs(q.t-t)<Math.abs(b.t-t)?q:b);
+ $("tip").textContent=`t = ${f(p.t,1)} s · v = ${f(Math.abs(p.v))} m/s · a = ${f(p.a)} m/s²`;draw(p)}
+function image(){const e=document.createElement("canvas");e.width=1600;e.height=700;const c=e.getContext("2d");c.scale(2,2);plot(c,800,350,true);return e.toDataURL("image/png")}
+
+/* Report: stesso contenuto per PDF, TXT e DOCX */
+function report(){const T=dur(),M=metrics();return [
+ ["Intestazione",[["Applicazione","Rilievo cinematico ascensori "+APP_VERSION],["Generato il",new Date().toLocaleString("it-IT")],["Rilievo del",when?when.toLocaleString("it-IT"):"-"]]],
+ ["Dati di input",[["Impianto / Matricola",$("f1").value||"-"],["Corsa",$("f2").value||"-"],["Note",$("f3").value||"-"],["Modalità",cfg.mode=="z"?"Asse Z":"Proiezione 3D"],["Sorgente",src=="pure"?"acceleration":"accelerationIncludingGravity"],["Soglia / limite ZUPT",f(cfg.dz)+" m/s² / "+f(cfg.vz)+" m/s"]]],
+ ["Risultati",[["Velocità media",f(dist/T)+" m/s"],["Velocità media tratto in moto (|v| > 0,05 m/s)",M?f(M.vm)+" m/s su "+f(M.d)+" m in "+f(M.T,1)+" s":"-"],["Velocità di regime (|v| ≥ 90% picco)",M?f(M.vr)+" m/s per "+f(M.tr,1)+" s":"-"],["Velocità di picco",f(peak)+" m/s ("+f(peak*3.6)+" km/h)"],["Accelerazione max / min","+"+f(Math.max(...D.map(p=>p.a)))+" / "+f(Math.min(...D.map(p=>p.a)))+" m/s²"],["Durata",clock(T)],["Spazio percorso",f(dist)+" m"],["Esito acquisizione",$("st").dataset.esito]]],
+ ["Riferimenti",REFS.map((r,i)=>["["+(i+1)+"]",r])],
+ ["Avvertenza",[["Uso","Strumento di supporto con sensore non tarato. Non sostituisce misure strumentali né verifiche di legge. La valutazione resta al professionista."]]]]}
+function toPrint(){if(state!="done"){$("rep").innerHTML="<p>Nessun rilievo concluso.</p>";return}
+ $("rep").innerHTML="<h1>Report di rilievo cinematico ascensore</h1>"+report().map(([h,r])=>`<h2>${h}</h2><table>${r.map(([k,x])=>`<tr><th style="width:30%">${esc(k)}</th><td>${esc(x)}</td></tr>`).join("")}</table>`).join("")+`<h2>Tracciato</h2><img src="${image()}" alt="Grafico"><p>Software ${APP_VERSION} del ${APP_BUILD_DATE} · stampa ${new Date().toLocaleString("it-IT")}</p>`}
+function save(name,data,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+const fname=x=>"rilievo_ascensore_"+when.toISOString().slice(0,19).replace(/:/g,"-")+"."+x;
+const bytes=url=>Uint8Array.from(atob(url.split(",")[1]),c=>c.charCodeAt(0));
+
+/* ZIP senza compressione per il DOCX */
+function crc(b){let c=-1;for(const x of b){c^=x;for(let k=0;k<8;k++)c=c>>>1^(0xEDB88320&-(c&1))}return (c^-1)>>>0}
+function zip(files){const enc=new TextEncoder(),out=[],dir=[];let off=0,dl=0;
+ const le=a=>new Uint8Array(a.flatMap(([v,n])=>Array.from({length:n},(_,i)=>v>>>8*i&255)));
+ for(const [name,data] of files){const n=enc.encode(name),d=typeof data=="string"?enc.encode(data):data;
+  const com=[[20,2],[0,2],[0,2],[0,2],[33,2],[crc(d),4],[d.length,4],[d.length,4],[n.length,2],[0,2]];
+  out.push(le([[0x04034b50,4],...com]),n,d);
+  const h=le([[0x02014b50,4],[20,2],...com,[0,2],[0,2],[0,2],[0,4],[off,4]]);dir.push(h,n);dl+=h.length+n.length;off+=30+n.length+d.length}
+ const c=files.length;return new Blob([...out,...dir,le([[0x06054b50,4],[0,4],[c,2],[c,2],[dl,4],[off,4],[0,2]])])}
+function docx(){
+ const par=(t,b)=>`<w:p><w:r>${b?"<w:rPr><w:b/><w:sz w:val=\"26\"/></w:rPr>":""}<w:t xml:space="preserve">${esc(t)}</w:t></w:r></w:p>`;
+ const body=par("Report di rilievo cinematico ascensore",1)+report().map(([h,r])=>par(h,1)+r.map(([k,x])=>par(k+": "+x)).join("")).join("");
+ const pic='<w:p><w:r><w:drawing><wp:inline><wp:extent cx="5940000" cy="2598750"/><wp:docPr id="1" name="Grafico"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="g.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="img"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="5940000" cy="2598750"/></a:xfrm><a:prstGeom prst="rect"/></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+ const O="http://schemas.openxmlformats.org/",rel=(id,type,to)=>`<Relationships xmlns="${O}package/2006/relationships"><Relationship Id="${id}" Type="${O}officeDocument/2006/relationships/${type}" Target="${to}"/></Relationships>`;
+ return zip([
+ ["[Content_Types].xml",`<Types xmlns="${O}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>`],
+ ["_rels/.rels",rel("doc","officeDocument","word/document.xml")],
+ ["word/_rels/document.xml.rels",rel("img","image","media/g.png")],
+ ["word/media/g.png",bytes(image())],
+ ["word/document.xml",`<w:document xmlns:w="${O}wordprocessingml/2006/main" xmlns:r="${O}officeDocument/2006/relationships" xmlns:wp="${O}drawingml/2006/wordprocessingDrawing" xmlns:a="${O}drawingml/2006/main" xmlns:pic="${O}drawingml/2006/picture"><w:body>${body}${pic}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/></w:sectPr></w:body></w:document>`]])}
+
+$("bTest").onclick=()=>start(true);$("bGo").onclick=()=>start();$("bStop").onclick=stop;$("bRes").onclick=()=>{reset();["f1","f2","f3"].forEach(i=>$(i).value="")};
+$("xPdf").onclick=()=>{toPrint();setTimeout(()=>print(),150)};
+$("xTxt").onclick=()=>save(fname("txt"),report().map(([h,r])=>h.toUpperCase()+"\r\n"+r.map(([k,x])=>k+": "+x).join("\r\n")).join("\r\n\r\n"),"text/plain;charset=utf-8");
+$("xCsv").onclick=()=>save(fname("csv"),"\ufefft_s;a_m_s2;v_m_s\r\n"+D.map(p=>[p.t,p.a,p.v].map(x=>f(x,4)).join(";")).join("\r\n"),"text/csv;charset=utf-8");
+$("xPng").onclick=()=>save(fname("png"),bytes(image()),"image/png");
+$("xDocx").onclick=()=>save(fname("docx"),docx(),"application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+$("cv").onpointerdown=$("cv").onpointermove=probe;$("sa").onchange=()=>draw();
+addEventListener("beforeprint",toPrint);addEventListener("resize",()=>draw());
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&(state=="run"||state=="cal")){stop();msg("Acquisizione interrotta: applicazione in secondo piano.");if(state=="done")$("st").dataset.esito=$("st").textContent}});
+function route(){const h=["manuale","riferimenti","versione"].includes(location.hash.slice(1))?location.hash.slice(1):"rilievo";
+ document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id==h));
+ document.querySelectorAll("nav a").forEach(a=>a.classList.toggle("on",a.hash=="#"+h));draw()}
+addEventListener("hashchange",route);
+document.querySelectorAll("[data-v]").forEach(e=>e.textContent=APP_VERSION);$("bd").textContent=APP_BUILD_DATE;
+$("refs").innerHTML=REFS.map(r=>"<li>"+esc(r)+"</li>").join("");
+$("log").innerHTML=CHANGELOG.map(c=>`<li><b>${c[0]}</b> (${c[1]}) ${c[2]}</li>`).join("");
+reset();route();
+info(checkContext()||(localPage?"Apri il link HTTPS di GitHub Pages.":"Prova facoltativa. Il browser può fornire dati senza chiedere conferma."));
+
+async function prepareOffline(){
+ const label=$("offline");
+ if(localPage||!isSecureContext||!("serviceWorker" in navigator)){
+  label.textContent="Per attivare la copia offline apri il link HTTPS in Chrome.";return;
+ }
+ const fail=()=>label.textContent="Copia offline non verificata. Riapri con la rete attiva.";
+ const timer=setTimeout(fail,15000);
+ try{
+  await navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"});
+  const reg=await navigator.serviceWorker.ready;
+  const channel=new MessageChannel();
+  channel.port1.onmessage=({data})=>{
+   clearTimeout(timer);
+   if(data!==APP_VERSION){fail();return}
+   label.textContent="✓ Pronta offline · salva questo link nei preferiti";
+   label.style.color="#86e4b7";
+  };
+  reg.active.postMessage("verify",[channel.port2]);
+ }catch{clearTimeout(timer);fail()}
+}
+prepareOffline();
+</script>
+</body>
+</html>
+
